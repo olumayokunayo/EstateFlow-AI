@@ -99,7 +99,7 @@ def submit_enquiry(enquiry: EnquirySubmission):
                 # If multiple records match, or the name conflicts,
                 # leave customer_id NULL for human review.
 
-                # Save the original enquiry regardless of matching outcome
+                # Save the original enquiry regardless of matching outcome.
                 cursor.execute(
                     """
                     INSERT INTO enquiries (
