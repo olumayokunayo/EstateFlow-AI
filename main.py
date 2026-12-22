@@ -97,7 +97,7 @@ def submit_enquiry(enquiry: EnquirySubmission):
                         customer_match_status = "NEW_CUSTOMER"
 
                 # If multiple records match, or the name conflicts,
-                # leave customer_id NULL for human review.
+                # leave customer_id NULL for human review
 
                 # Save the original enquiry regardless of matching outcome
                 cursor.execute(
