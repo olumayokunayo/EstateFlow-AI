@@ -66,6 +66,7 @@ Estate agents often manage property enquiries manually, leading to:
 - Customer records must not be automatically merged based on name alone.
 - AI-generated information requires authorised human approval.
 - AI failure must not result in lost enquiries.
+- AI verifies the customer's selected enquiry type and flags any mismatch for agent review.
 
 ## 7. Technology Stack
 
