@@ -1,14 +1,28 @@
-# Python cache files
+cat >> .gitignore <<'EOF'
+
+# Frontend dependencies
+node_modules/
+
+# Frontend build output
+dist/
+
+# Additional environment files
+.env.*
+!.env.example
+
+# Operating system files
+.DS_Store
+EOF
+# Python environment and generated files
+.env
+venv/
 __pycache__/
 *.py[cod]
-
-# Virtual environment
-venv/
-
-# Environment variables
-.env
-
-# Test and coverage files
-.pytest_cache/
 .coverage
+.pytest_cache/
 htmlcov/
+
+# Frontend environment and generated files
+**/.env
+**/node_modules/
+**/dist/
