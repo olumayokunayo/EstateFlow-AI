@@ -1,47 +1,17 @@
+
 import logging
 from typing import Literal
-from ai_service import extract_enquiry_information
-from pydantic import BaseModel, Field, EmailStr, model_validator
-from database import get_connection
+
 from fastapi import FastAPI, HTTPException
-from psycopg.types.json import Jsonb
+
+from database import get_connection
+
+
+from routers import extractions as extractions_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-class EnquirySubmission(BaseModel):
-    customer_name: str = Field(min_length=2)
-    email: EmailStr | None = None
-    phone: str | None = None
-    property_reference: str | None = None
-    enquiry_type: Literal["rental", "sales"]
-    message: str = Field(min_length=10)
-
-    @model_validator(mode="after")
-    def validate_contact_details(self):
-        if not self.email and not self.phone:
-            raise ValueError("At least one contact method is required")
-
-        return self
-
-
-class ExtractionReview(BaseModel):
-    decision: Literal["APPROVED", "REJECTED"]
-    reviewed_by: str = Field(min_length=2, max_length=100)
-    review_notes: str | None = None
-
-def determine_classification_status(
-    selected_type: str,
-    detected_type: str
-) -> str:
-
-    if detected_type == "unknown":
-        return "UNCERTAIN"
-
-    if selected_type == detected_type:
-        return "MATCH"
-
-    return "CONFLICT"
 
 
 app = FastAPI(
@@ -50,6 +20,10 @@ app = FastAPI(
     version="1.0.0"
 )
 
+from routers.enquiries import router as enquiries_router
+
+app.include_router(enquiries_router)
+app.include_router(extractions_router.router)
 
 @app.get("/")
 def home():
@@ -66,494 +40,6 @@ def health_check():
     }
 
 
-@app.post("/enquiries", status_code=201)
-def submit_enquiry(enquiry: EnquirySubmission):
-    try:
-        email = str(enquiry.email).strip().lower() if enquiry.email else None
-        phone = "".join(enquiry.phone.split()) if enquiry.phone else None
-
-        customer_id = None
-        customer_match_status = "REVIEW_REQUIRED"
-
-        # PHASE A: Save the customer, original enquiry and extraction attempt.
-        with get_connection() as connection:
-            with connection.cursor() as cursor:
-
-                cursor.execute(
-                    """
-                    SELECT customer_id, full_name
-                    FROM customers
-                    WHERE (CAST(%s AS VARCHAR) IS NOT NULL AND LOWER(email) = %s)
-                    OR (CAST(%s AS VARCHAR) IS NOT NULL AND phone = %s);
-                    """,
-                    (email, email, phone, phone)
-                )
-
-                matches = cursor.fetchall()
-
-                if len(matches) == 1:
-                    existing_customer_id, existing_name = matches[0]
-
-                    if existing_name.strip().casefold() == enquiry.customer_name.strip().casefold():
-                        customer_id = existing_customer_id
-                        customer_match_status = "MATCHED"
-
-                elif len(matches) == 0:
-                    cursor.execute(
-                        """
-                        INSERT INTO customers (full_name, email, phone)
-                        VALUES (%s, %s, %s)
-                        ON CONFLICT DO NOTHING
-                        RETURNING customer_id;
-                        """,
-                        (enquiry.customer_name.strip(), email, phone)
-                    )
-
-                    result = cursor.fetchone()
-
-                    if result:
-                        customer_id = result[0]
-                        customer_match_status = "NEW_CUSTOMER"
-
-                cursor.execute(
-                    """
-                    INSERT INTO enquiries (
-                        customer_id,
-                        property_reference,
-                        enquiry_type,
-                        message,
-                        submitted_customer_name,
-                        submitted_email,
-                        submitted_phone,
-                        customer_match_status
-                    )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                    RETURNING enquiry_id;
-                    """,
-                    (
-                        customer_id,
-                        enquiry.property_reference,
-                        enquiry.enquiry_type,
-                        enquiry.message,
-                        enquiry.customer_name.strip(),
-                        email,
-                        phone,
-                        customer_match_status
-                    )
-                )
-
-                enquiry_id = cursor.fetchone()[0]
-
-                cursor.execute(
-                    """
-                    INSERT INTO enquiry_extractions (
-                        enquiry_id,
-                        attempt_number,
-                        extraction_status
-                    )
-                    VALUES (%s, %s, %s)
-                    RETURNING extraction_id;
-                    """,
-                    (enquiry_id, 1, "PENDING")
-                )
-
-                extraction_id = cursor.fetchone()[0]
-
-        # PHASE B: Process the saved enquiry using AI.
-        try:
-            with get_connection() as connection:
-                with connection.cursor() as cursor:
-                    cursor.execute(
-                        """
-                        UPDATE enquiries
-                        SET ai_processing_status = 'PROCESSING'
-                        WHERE enquiry_id = %s;
-                        """,
-                        (enquiry_id,)
-                    )
-
-                    cursor.execute(
-                        """
-                        UPDATE enquiry_extractions
-                        SET extraction_status = 'PROCESSING'
-                        WHERE extraction_id = %s;
-                        """,
-                        (extraction_id,)
-                    )
-
-            ai_result = extract_enquiry_information(
-                enquiry.message,
-                enquiry.enquiry_type
-            )
-
-            classification_status = determine_classification_status(
-                enquiry.enquiry_type,
-                ai_result.detected_enquiry_type
-            )
-
-            requires_human_review = classification_status != "MATCH"
-
-            with get_connection() as connection:
-                with connection.cursor() as cursor:
-                    cursor.execute(
-                        """
-                        UPDATE enquiry_extractions
-                        SET
-                            extraction_status = 'COMPLETED',
-                            detected_enquiry_type = %s,
-                            classification_status = %s,
-                            budget_amount = %s,
-                            budget_frequency = %s,
-                            budget_is_approximate = %s,
-                            viewing_preference = %s,
-                            preferred_contact_method = %s,
-                            customer_requirements = %s,
-                            missing_information = %s,
-                            requires_human_review = %s
-                        WHERE extraction_id = %s;
-                        """,
-                        (
-                            ai_result.detected_enquiry_type,
-                            classification_status,
-                            ai_result.budget_amount,
-                            ai_result.budget_frequency,
-                            ai_result.budget_is_approximate,
-                            ai_result.viewing_preference,
-                            ai_result.preferred_contact_method,
-                            Jsonb(ai_result.customer_requirements),
-                            Jsonb(ai_result.missing_information),
-                            requires_human_review,
-                            extraction_id
-                        )
-                    )
-
-                    cursor.execute(
-                        """
-                        UPDATE enquiries
-                        SET ai_processing_status = 'AWAITING_REVIEW'
-                        WHERE enquiry_id = %s;
-                        """,
-                        (enquiry_id,)
-                    )
-
-            return {
-                "message": "Enquiry saved and AI processing completed",
-                "customer_id": customer_id,
-                "enquiry_id": enquiry_id,
-                "extraction_id": extraction_id,
-                "attempt_number": 1,
-                "enquiry_status": "NEW",
-                "ai_processing_status": "AWAITING_REVIEW",
-                "customer_match_status": customer_match_status,
-                "classification_status": classification_status,
-                "requires_human_review": requires_human_review,
-                "extraction": ai_result.model_dump()
-            }
-
-        except Exception:
-            logger.exception(
-                "AI processing failed for enquiry_id=%s",
-                enquiry_id
-            )
-
-            with get_connection() as connection:
-                with connection.cursor() as cursor:
-                    cursor.execute(
-                        """
-                        UPDATE enquiry_extractions
-                        SET
-                            extraction_status = 'FAILED',
-                            error_message = 'AI processing failed'
-                        WHERE extraction_id = %s;
-                        """,
-                        (extraction_id,)
-                    )
-
-                    cursor.execute(
-                        """
-                        UPDATE enquiries
-                        SET ai_processing_status = 'FAILED'
-                        WHERE enquiry_id = %s;
-                        """,
-                        (enquiry_id,)
-                    )
-
-            return {
-                "message": "Enquiry saved, but AI processing failed. Manual review is required.",
-                "customer_id": customer_id,
-                "enquiry_id": enquiry_id,
-                "extraction_id": extraction_id,
-                "attempt_number": 1,
-                "enquiry_status": "NEW",
-                "ai_processing_status": "FAILED",
-                "customer_match_status": customer_match_status
-            }
-
-    except Exception:
-        logger.exception("Enquiry submission failed")
-
-        raise HTTPException(
-            status_code=500,
-            detail="Unable to save or process enquiry."
-        )
-
-
-@app.post("/extractions/{extraction_id}/review")
-def review_extraction(
-    extraction_id: int,
-    review: ExtractionReview
-):
-    try:
-        with get_connection() as connection:
-            with connection.cursor() as cursor:
-
-                # Check whether the extraction exists
-                cursor.execute(
-                    """
-                SELECT
-                    extraction_status,
-                    review_status,
-                    EXISTS (
-                        SELECT 1
-                        FROM extraction_reviews
-                        WHERE extraction_reviews.extraction_id =
-                            enquiry_extractions.extraction_id
-                    ) AS has_corrections
-                FROM enquiry_extractions
-                WHERE extraction_id = %s;
-                    """,
-                    (extraction_id,)
-                )
-
-                extraction = cursor.fetchone()
-
-                if extraction is None:
-                    raise HTTPException(
-                        status_code=404,
-                        detail="Extraction not found."
-                    )
-
-                extraction_status, review_status, has_corrections = extraction
-                # Only completed extractions can be reviewed
-                if extraction_status != "COMPLETED":
-                    raise HTTPException(
-                        status_code=409,
-                        detail="Only completed extractions can be reviewed."
-                    )
-
-                # Prevent repeat decisions
-                if review_status != "PENDING":
-                    raise HTTPException(
-                        status_code=409,
-                        detail="This extraction has already been reviewed."
-                    )
-
-                # Record the agent's decision
-                cursor.execute(
-                    """
-                    UPDATE enquiry_extractions
-                    SET
-                        review_status = %s,
-                        reviewed_by = %s,
-                        reviewed_at = CURRENT_TIMESTAMP,
-                        review_notes = %s
-                    WHERE extraction_id = %s
-                    AND review_status = 'PENDING';
-                    """,
-                    (
-                        review.decision,
-                        review.reviewed_by.strip(),
-                        review.review_notes,
-                        extraction_id
-                    )
-                )
-
-                if cursor.rowcount != 1:
-                    raise HTTPException(
-                        status_code=409,
-                        detail="The extraction review could not be completed."
-                    )
-
-            return {
-                    "message": "Extraction review recorded successfully",
-                    "extraction_id": extraction_id,
-                    "review_status": review.decision,
-                    "review_type": (
-                        "CORRECTED_INFORMATION"
-                        if has_corrections
-                        else "ORIGINAL_AI_EXTRACTION"
-                    ),
-                    "has_corrections": has_corrections,
-                    "reviewed_by": review.reviewed_by,
-                    "review_notes": review.review_notes
-        }
-    except HTTPException:
-        raise
-
-    except Exception:
-        logger.exception(
-            "Extraction review failed for extraction_id=%s",
-            extraction_id
-        )
-
-        raise HTTPException(
-            status_code=500,
-            detail="Unable to record extraction review."
-        )
-
-class ExtractionCorrection(BaseModel):
-    corrected_enquiry_type: Literal["rental", "sales"] | None = None
-
-    corrected_budget_amount: float | None = Field(default=None, ge=0)
-
-    corrected_budget_frequency: Literal[
-        "MONTHLY", "WEEKLY", "TOTAL", "UNKNOWN"
-    ] | None = None
-
-    corrected_budget_is_approximate: bool | None = None
-
-    corrected_viewing_preference: str | None = None
-
-    corrected_contact_method: Literal[
-        "EMAIL", "PHONE", "UNKNOWN"
-    ] | None = None
-
-    corrected_customer_requirements: list[str] | None = None
-
-    correction_reason: str = Field(min_length=5)
-    reviewed_by: str = Field(min_length=2, max_length=100)
-
-    @model_validator(mode="after")
-    def validate_corrections(self):
-        correction_fields = [
-            self.corrected_enquiry_type,
-            self.corrected_budget_amount,
-            self.corrected_budget_frequency,
-            self.corrected_budget_is_approximate,
-            self.corrected_viewing_preference,
-            self.corrected_contact_method,
-            self.corrected_customer_requirements
-        ]
-
-        if all(value is None for value in correction_fields):
-            raise ValueError("At least one correction must be provided")
-
-        return self
-
-
-@app.post("/extractions/{extraction_id}/corrections", status_code=201)
-def correct_extraction(
-    extraction_id: int,
-    correction: ExtractionCorrection
-):
-    try:
-        with get_connection() as connection:
-            with connection.cursor() as cursor:
-
-                # 1. Retrieve the existing extraction
-                cursor.execute(
-                    """
-                    SELECT extraction_status, review_status
-                    FROM enquiry_extractions
-                    WHERE extraction_id = %s;
-                    """,
-                    (extraction_id,)
-                )
-
-                extraction = cursor.fetchone()
-
-                if extraction is None:
-                    raise HTTPException(
-                        status_code=404,
-                        detail="Extraction not found."
-                    )
-
-                extraction_status, review_status = extraction
-
-                # 2. Only completed extractions can be corrected
-                if extraction_status != "COMPLETED":
-                    raise HTTPException(
-                        status_code=409,
-                        detail="Only completed extractions can be corrected."
-                    )
-
-                # 3. Prevent corrections after a final decision
-                if review_status != "PENDING":
-                    raise HTTPException(
-                        status_code=409,
-                        detail="This extraction has already been reviewed."
-                    )
-
-                # 4. Save the agent's corrections separately
-                cursor.execute(
-                    """
-                INSERT INTO extraction_reviews (
-                        extraction_id,
-                        corrected_enquiry_type,
-                        corrected_budget_amount,
-                        corrected_budget_frequency,
-                        corrected_budget_is_approximate,
-                        corrected_viewing_preference,
-                        corrected_contact_method,
-                        corrected_customer_requirements,
-                        correction_reason,
-                        reviewed_by
-                    )
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-
-                ON CONFLICT (extraction_id)
-                DO UPDATE SET
-                        corrected_enquiry_type = EXCLUDED.corrected_enquiry_type,
-                        corrected_budget_amount = EXCLUDED.corrected_budget_amount,
-                        corrected_budget_frequency = EXCLUDED.corrected_budget_frequency,
-                        corrected_budget_is_approximate = EXCLUDED.corrected_budget_is_approximate,
-                        corrected_viewing_preference = EXCLUDED.corrected_viewing_preference,
-                        corrected_contact_method = EXCLUDED.corrected_contact_method,
-                        corrected_customer_requirements = EXCLUDED.corrected_customer_requirements,
-                        correction_reason = EXCLUDED.correction_reason,
-                        reviewed_by = EXCLUDED.reviewed_by
-
-                RETURNING review_id;
-                    """,
-                    (
-                        extraction_id,
-                        correction.corrected_enquiry_type,
-                        correction.corrected_budget_amount,
-                        correction.corrected_budget_frequency,
-                        correction.corrected_budget_is_approximate,
-                        correction.corrected_viewing_preference,
-                        correction.corrected_contact_method,
-                        Jsonb(correction.corrected_customer_requirements)
-                        if correction.corrected_customer_requirements is not None
-                        else None,
-                        correction.correction_reason,
-                        correction.reviewed_by.strip()
-                    )
-                )
-
-                review_id = cursor.fetchone()[0]
-
-        return {
-            "message": "Extraction corrections saved successfully",
-            "review_id": review_id,
-            "extraction_id": extraction_id,
-            "correction_reason": correction.correction_reason,
-            "reviewed_by": correction.reviewed_by
-        }
-
-    except HTTPException:
-        raise
-
-    except Exception:
-        logger.exception(
-            "Extraction correction failed for extraction_id=%s",
-            extraction_id
-        )
-
-        raise HTTPException(
-            status_code=500,
-            detail="Unable to save extraction corrections."
-        )
 
 @app.get("/extractions/{extraction_id}/approved")
 def get_approved_extraction(extraction_id: int):
@@ -592,10 +78,12 @@ def get_approved_extraction(extraction_id: int):
             "Failed to retrieve approved extraction %s",
             extraction_id
         )
+
         raise HTTPException(
             status_code=500,
             detail="Unable to retrieve approved extraction."
         )
+
 
 @app.get("/extractions/{extraction_id}")
 def get_extraction(extraction_id: int):
@@ -662,9 +150,7 @@ def get_extraction(extraction_id: int):
                     for description in cursor.description
                 ]
 
-                extraction_data = dict(
-                    zip(columns, extraction)
-                )
+                extraction_data = dict(zip(columns, extraction))
 
         return {
             "extraction": extraction_data
@@ -685,7 +171,6 @@ def get_extraction(extraction_id: int):
         )
 
 
-
 @app.get("/enquiries/{enquiry_id}")
 def get_enquiry(enquiry_id: int):
 
@@ -693,7 +178,6 @@ def get_enquiry(enquiry_id: int):
         with get_connection() as connection:
             with connection.cursor() as cursor:
 
-                # Retrieve enquiry and customer information
                 cursor.execute(
                     """
                     SELECT
@@ -739,7 +223,6 @@ def get_enquiry(enquiry_id: int):
 
                 enquiry_data = dict(zip(columns, enquiry))
 
-                # Retrieve the latest AI extraction
                 cursor.execute(
                     """
                     SELECT
@@ -788,7 +271,6 @@ def get_enquiry(enquiry_id: int):
                         zip(extraction_columns, extraction)
                     )
 
-                    # Retrieve final information only if approved
                     if ai_extraction["review_status"] == "APPROVED":
 
                         cursor.execute(
@@ -809,8 +291,7 @@ def get_enquiry(enquiry_id: int):
                             ]
 
                             approved_information = dict(
-                                zip(approved_columns, approved)
-                            )
+                                zip(approved_columns, approved))
 
         return {
             "enquiry": enquiry_data,
@@ -831,6 +312,7 @@ def get_enquiry(enquiry_id: int):
             status_code=500,
             detail="Unable to retrieve enquiry."
         )
+
 
 @app.get("/enquiries")
 def list_enquiries(
