@@ -1,107 +1,136 @@
-# EstateFlow AI – AI Enquiry-to-Viewing Assistant
+# EstateFlow AI – AI Property Enquiry Management System
 
-**Status:** In Development  
+**Status:** Backend MVP implemented  
 **Version:** 0.1.0
 
 ## 1. Project Overview
 
-EstateFlow AI is an AI-powered property enquiry management application designed to help estate agencies capture, organise and manage prospective tenant and buyer enquiries.
+EstateFlow AI is an AI-powered property enquiry management backend designed to help estate agencies capture, organise and process prospective tenant and buyer enquiries.
 
-The system aims to reduce manual administrative work through structured enquiry capture, AI-powered information extraction and response suggestions, while maintaining human oversight of important decisions.
+The application combines structured enquiry submission, customer matching, AI-powered information extraction and human review workflows.
+
+Its central design principle is that AI assists estate agents but does not replace human judgement. Original customer submissions are preserved, extracted information can be corrected, and approval remains a separate human-controlled step.
 
 ## 2. Business Problem
 
-Estate agents often manage property enquiries manually, leading to:
+Estate agencies often manage property enquiries manually, creating challenges such as:
 
 - Inconsistent customer information.
 - Duplicate customer records.
-- Delayed responses to prospective customers.
 - Time-consuming enquiry processing.
-- Difficulty tracking enquiry progress.
+- Delayed responses to prospective customers.
+- Difficulty identifying missing or conflicting information.
+- Limited visibility of enquiry progress.
 
-**Proposed solution:** A centralised application that captures enquiries, organises customer information, assists with AI-powered processing and allows agents to manage enquiries through a dashboard.
+**Proposed solution:** A centralised system that captures enquiries, identifies potential existing customers, extracts relevant information using AI and supports agent review.
 
 ## 3. Project Objectives
 
-- Automate property enquiry information extraction.
-- Improve customer record management.
-- Reduce duplicate customer records.
-- Support rental and sales enquiries.
-- Provide a centralised enquiry management dashboard.
-- Generate AI-assisted responses for agent approval.
-- Maintain accurate records and human oversight.
+- Capture rental and sales enquiries through an API.
+- Validate customer information.
+- Match enquiries against existing customer records.
+- Extract structured information from unstructured messages using AI.
+- Identify inconsistencies between customer-selected and AI-detected enquiry types.
+- Allow human review and correction of AI-generated information.
+- Preserve original customer submissions.
+- Maintain separate business, AI-processing and customer-matching statuses.
 
 ## 4. Users and Stakeholders
 
 | Stakeholder | Responsibility |
 |---|---|
-| Estate Agents | Review and manage enquiries |
-| Prospective Tenants | Submit rental enquiries |
-| Prospective Buyers | Submit sales enquiries |
-| Agency Management | Monitor enquiry activity |
-| IT Administrators | Maintain the application |
+| Prospective tenants | Submit rental enquiries |
+| Prospective buyers | Submit sales enquiries |
+| Estate agents | Review and manage enquiries |
+| Agency management | Monitor enquiry activity |
+| IT administrators | Maintain the application |
 
 ## 5. Core Functional Requirements
 
 | ID | Requirement |
 |---|---|
-| FR01 | Customers can submit property enquiries. |
+| FR01 | Accept property enquiries through an API. |
 | FR02 | Validate mandatory customer information. |
 | FR03 | Support rental and sales enquiries. |
-| FR04 | Save original enquiries before AI processing. |
-| FR05 | Extract relevant information using AI. |
-| FR06 | Identify existing customers and potential duplicates. |
-| FR07 | Allow agents to review and correct extracted information. |
-| FR08 | Allow agents to update enquiry statuses. |
-| FR09 | Flag failed AI processing for manual review. |
-| FR10 | Generate suggested responses for agent approval. |
+| FR04 | Preserve original enquiries before AI processing. |
+| FR05 | Extract structured information using AI. |
+| FR06 | Match customers using email or phone. |
+| FR07 | Flag conflicting customer information for review. |
+| FR08 | Identify inconsistencies in enquiry classification. |
+| FR09 | Allow agents to review AI extractions. |
+| FR10 | Allow corrections while preserving original AI results. |
+| FR11 | Retrieve and filter enquiries. |
+| FR12 | Retrieve approved extraction information separately. |
 
 ## 6. Key Business Rules
 
-- Customers must provide their name and at least one contact method (email or phone).
+- Customers must provide their name and at least one contact method: email or phone.
 - Property reference is optional.
-- Original enquiries must be preserved.
-- Existing customers can be matched using email or phone when identity details are consistent.
-- Conflicting customer information must be flagged for human review.
-- Customer records must not be automatically merged based on name alone.
-- AI-generated information requires authorised human approval.
-- AI failure must not result in lost enquiries.
-- AI verifies the customer's selected enquiry type and flags any mismatch for agent review.
+- Original enquiry information must be preserved.
+- Customer matching uses email or phone where identity details are consistent.
+- Conflicting customer matches require human review.
+- Customer records must not be merged based on name alone.
+- AI must not overwrite the customer's selected enquiry type.
+- Classification mismatches and uncertainty must be flagged.
+- AI processing failure must not result in the original enquiry being lost.
+- Human review is required before extracted information is treated as approved.
+- Corrections must preserve the original AI-generated information.
 
 ## 7. Technology Stack
 
 | Component | Technology |
 |---|---|
-| Frontend | React, TypeScript, Tailwind CSS |
 | Backend | Python, FastAPI |
 | Database | PostgreSQL |
-| AI Integration | LLM API (planned) |
-| Automation | n8n (where appropriate) |
-| Version Control | Git, GitHub |
+| Database driver | Psycopg |
+| AI integration | OpenAI API |
+| Data validation | Pydantic |
+| Testing | Pytest |
+| API documentation | Swagger UI / OpenAPI |
+| Version control | Git, GitHub |
+| Frontend | Planned: React, TypeScript, Tailwind CSS |
 
 ## 8. System Architecture
 
 ```text
-Customer
-   |
-React Enquiry Form
-   |
-FastAPI Backend
-   |
-Validation & Customer Matching
-   |
-PostgreSQL Database
-   |
-AI Information Extraction
-   |
-Agent Review Dashboard
-   |
-Human Approval
+Prospective Tenant / Buyer
+          |
+          v
+    Enquiry Submission
+          |
+          v
+     FastAPI Backend
+          |
+          v
+  Input Validation
+          |
+          v
+ Customer Matching
+          |
+          v
+   PostgreSQL Database
+          |
+          v
+   AI Information Extraction
+          |
+          v
+ Classification & Review Checks
+          |
+          v
+   Human Review Workflow
+          |
+          v
+ Corrections / Approval
+          |
+          v
+ Approved Extraction Information
 ```
+
+The backend separates original enquiry data, AI-generated information and human corrections to support traceability and human oversight.
 
 ## 9. Database Design
 
-The application uses two primary tables:
+The PostgreSQL database contains the following principal tables:
 
 **Customers**
 - customer_id
@@ -116,64 +145,185 @@ The application uses two primary tables:
 - property_reference
 - enquiry_type
 - message
-- submitted customer details
 - enquiry_status
 - ai_processing_status
 - customer_match_status
+- submitted customer details
 - created_at
 
-**Relationship:** One customer can have multiple enquiries.
+**Enquiry Extractions**
+- extraction_id
+- enquiry_id
+- attempt_number
+- extraction_status
+- detected_enquiry_type
+- classification_status
+- budget information
+- viewing preference
+- preferred contact method
+- customer requirements
+- missing information
+- requires_human_review
+- review_status
+- reviewed_by
+- reviewed_at
+
+**Extraction Reviews**
+- review_id
+- extraction_id
+- corrected extraction fields
+- correction_reason
+- reviewed_by
+- created_at
+
+An approved extraction view combines original AI-generated values with available human corrections.
 
 ## 10. Status Management
 
-**Enquiry Status:** `NEW`, `UNDER_REVIEW`, `AWAITING_INFORMATION`, `CONTACTED`, `VIEWING_ARRANGED`, `CLOSED`.
+The application separates three independent processes.
 
-**AI Processing Status:** `PENDING`, `PROCESSING`, `AWAITING_REVIEW`, `APPROVED`, `FAILED`.
+**Enquiry Status**
+- `NEW`
+- `UNDER_REVIEW`
+- `AWAITING_INFORMATION`
+- `CONTACTED`
+- `VIEWING_ARRANGED`
+- `CLOSED`
 
-**Customer Match Status:** `NOT_CHECKED`, `NEW_CUSTOMER`, `MATCHED`, `REVIEW_REQUIRED`.
+**AI Processing Status**
+- `PENDING`
+- `PROCESSING`
+- `AWAITING_REVIEW`
+- `FAILED`
 
-These statuses are separate because business progress, AI processing and customer identification represent different processes.
+**Customer Match Status**
+- `NOT_CHECKED`
+- `NEW_CUSTOMER`
+- `MATCHED`
+- `REVIEW_REQUIRED`
 
-## 11. Development Progress
+**Extraction Review Status**
+- `PENDING`
+- `APPROVED`
+- `REJECTED`
 
-**Implemented:**
-- FastAPI backend setup.
-- PostgreSQL database connection.
-- Customer and enquiry tables.
-- Enquiry submission API.
-- Email and contact information validation.
-- Customer matching by email or phone.
-- Basic conflicting-identity handling.
-- Original enquiry information storage.
+This separation prevents AI processing progress from being confused with the operational progress of an enquiry or the outcome of human review.
 
-**Planned:**
-- AI information extraction and classification.
-- React agent dashboard.
-- Human review and approval workflow.
-- AI-generated response suggestions.
-- Authentication and authorisation.
-- Automated testing and AI evaluation.
-- Viewing coordination.
+## 11. API Endpoints
 
-## 12. Non-Functional Requirements
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/enquiries` | Submit a property enquiry |
+| GET | `/enquiries` | Retrieve enquiries with filtering and pagination |
+| GET | `/enquiries/{enquiry_id}` | Retrieve an enquiry and its extraction information |
+| GET | `/extractions/{extraction_id}` | Retrieve extraction information |
+| GET | `/extractions/{extraction_id}/approved` | Retrieve approved extraction information |
+| POST | `/extractions/{extraction_id}/review` | Record an extraction review decision |
+| POST | `/extractions/{extraction_id}/corrections` | Submit corrections to extracted information |
 
-- Secure handling of customer information.
-- Authenticated access to agent functionality.
-- Reliable database transactions.
-- Preservation of enquiries when AI processing fails.
-- Input validation and clear error handling.
-- Audit trails for important changes and approvals.
+Interactive API documentation is available through:
 
-## 13. Development Roadmap
+`http://127.0.0.1:8000/docs`
 
-1. Complete backend and database functionality.
-2. Implement AI-powered enquiry extraction.
-3. Build the agent dashboard.
-4. Implement human review and approval.
-5. Add AI response generation.
-6. Implement security, testing and reliability improvements.
-7. Explore viewing coordination and automation.
+## 12. Running the Application Locally
 
-## 14. Project Objective
+### Prerequisites
 
-The goal is to build a practical AI-powered application that demonstrates backend engineering, database design, API development, AI integration, business workflow automation and responsible human oversight.
+- Python 3.12
+- PostgreSQL
+- An OpenAI API key
+
+### Installation
+
+Clone the repository:
+
+```bash
+git clone https://github.com/olumayokunayo/EstateFlow-AI.git
+cd EstateFlow-AI
+```
+
+Create and activate a virtual environment:
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Configure the required environment variables in a local `.env` file:
+
+```env
+OPENAI_API_KEY=your_api_key
+OPENAI_MODEL=gpt-4o-mini
+```
+
+Ensure PostgreSQL is running and the database connection in `database.py` matches your local database configuration.
+
+Start the API:
+
+```bash
+uvicorn main:app --reload
+```
+
+Open the interactive documentation:
+
+`http://127.0.0.1:8000/docs`
+
+## 13. Testing
+
+The project uses Pytest for automated testing.
+
+Run the test suite:
+
+```bash
+pytest -v
+```
+
+**Current test result: 22 passed.**
+
+The existing tests cover:
+
+- Enquiry submission and validation.
+- AI processing failure handling.
+- Customer matching and identity conflicts.
+- Enquiry retrieval and filtering.
+- Pagination.
+- Extraction correction validation.
+- Review-related correction restrictions.
+
+## 14. Security and Current Limitations
+
+The current implementation is a backend MVP and is not yet production-ready.
+
+Outstanding work includes:
+
+- Authentication and role-based authorisation.
+- Deriving reviewer identity from authenticated sessions rather than trusting request-supplied identity.
+- Production database configuration and migration management.
+- Further security and privacy controls for customer information.
+- A frontend agent dashboard.
+- AI response suggestions.
+- Additional integration and end-to-end testing.
+
+Agent review endpoints currently do not enforce authenticated user identities. This must be addressed before production use.
+
+## 15. Development Roadmap
+
+1. Complete and document the backend MVP.
+2. Build the agent dashboard.
+3. Implement authentication and role-based access.
+4. Extend AI-assisted response workflows.
+5. Improve auditability and operational monitoring.
+6. Add integration and end-to-end testing.
+7. Explore viewing coordination and workflow automation.
+
+## 16. Project Objective
+
+EstateFlow AI demonstrates practical application of backend development, relational database design, API development, AI integration, business process modelling and human-in-the-loop AI governance.
+
+The project aims to show how AI can improve operational workflows while maintaining data integrity, transparency and meaningful human oversight.
