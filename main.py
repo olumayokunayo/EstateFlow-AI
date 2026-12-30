@@ -1,11 +1,10 @@
 import logging
 from typing import Literal
-
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from database import get_connection
 from routers.enquiries import router as enquiries_router
-
+from auth import router as auth_router, get_current_staff
 from routers import extractions as extractions_router
 
 logging.basicConfig(level=logging.INFO)
@@ -34,6 +33,7 @@ app.add_middleware(
 
 app.include_router(enquiries_router)
 app.include_router(extractions_router.router)
+app.include_router(auth_router)
 
 @app.get("/")
 def home():
@@ -52,7 +52,10 @@ def health_check():
 
 
 @app.get("/extractions/{extraction_id}/approved")
-def get_approved_extraction(extraction_id: int):
+def get_approved_extraction(
+    extraction_id: int,
+    current_staff: dict = Depends(get_current_staff)
+):
     try:
         with get_connection() as connection:
             with connection.cursor() as cursor:
@@ -96,7 +99,10 @@ def get_approved_extraction(extraction_id: int):
 
 
 @app.get("/extractions/{extraction_id}")
-def get_extraction(extraction_id: int):
+def get_extraction(
+    extraction_id: int,
+    current_staff: dict = Depends(get_current_staff)
+):
     try:
         with get_connection() as connection:
             with connection.cursor() as cursor:
@@ -182,7 +188,10 @@ def get_extraction(extraction_id: int):
 
 
 @app.get("/enquiries/{enquiry_id}")
-def get_enquiry(enquiry_id: int):
+def get_enquiry(
+    enquiry_id: int,
+    current_staff: dict = Depends(get_current_staff)
+):
 
     try:
         with get_connection() as connection:
@@ -331,7 +340,8 @@ def list_enquiries(
     ai_processing_status: str | None = None,
     customer_match_status: str | None = None,
     limit: int = 20,
-    offset: int = 0
+    offset: int = 0,
+    current_staff: dict = Depends(get_current_staff)
 ):
 
     if limit < 1 or limit > 100:

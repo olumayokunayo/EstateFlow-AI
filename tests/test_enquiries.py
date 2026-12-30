@@ -1,7 +1,7 @@
 import main
 from routers import enquiries as enquiries_router
 from types import SimpleNamespace
-
+from auth import get_current_staff
 import pytest
 from fastapi.testclient import TestClient
 from routers import extractions as extractions_router
@@ -9,7 +9,18 @@ from routers import extractions as extractions_router
 
 
 client = TestClient(main.app)
+@pytest.fixture
+def authenticated_staff():
+    main.app.dependency_overrides[get_current_staff] = lambda: {
+        "staff_user_id": 1,
+        "full_name": "Agent Smith",
+        "email": "agent@example.com",
+        "role": "admin"
+    }
 
+    yield
+
+    main.app.dependency_overrides.pop(get_current_staff, None)
 
 # Reusable fake database fixture
 @pytest.fixture
@@ -172,7 +183,7 @@ def test_successful_enquiry_submission(fake_database, mock_ai):
     assert data["requires_human_review"] is False
     assert data["extraction"]["budget_amount"] == 1200.0
 
-def test_successful_extraction_correction(correction_database):
+def test_successful_extraction_correction(correction_database, authenticated_staff):
 
     fake_cursor = correction_database
 
@@ -180,8 +191,7 @@ def test_successful_extraction_correction(correction_database):
         "/extractions/301/corrections",
         json={
             "corrected_budget_amount": 1500,
-            "correction_reason": "The customer confirmed a higher budget.",
-            "reviewed_by": "Agent Smith"
+            "correction_reason": "The customer confirmed a higher budget."
         }
     )
 
@@ -282,6 +292,10 @@ def enquiry_retrieval_database(monkeypatch):
 
     return configure
 
+def test_staff_endpoints_require_authentication():
+    response = client.get("/enquiries")
+
+    assert response.status_code == 401
 
 def test_health_check():
 
@@ -454,7 +468,7 @@ def test_conflicting_email_and_phone_matches_require_review(
 
 
 def test_get_enquiry_returns_404_when_not_found(
-    enquiry_retrieval_database
+    enquiry_retrieval_database, authenticated_staff
 ):
 
     enquiry_retrieval_database(results=[None])
@@ -467,7 +481,7 @@ def test_get_enquiry_returns_404_when_not_found(
     }
 
 def test_get_enquiry_returns_enquiry_and_ai_extraction(
-    enquiry_retrieval_database
+    enquiry_retrieval_database, authenticated_staff
 ):
 
     enquiry_retrieval_database(
@@ -505,7 +519,7 @@ def test_get_enquiry_returns_enquiry_and_ai_extraction(
 
 
 def test_get_enquiry_returns_approved_information_separately(
-    enquiry_retrieval_database
+    enquiry_retrieval_database, authenticated_staff
 ):
 
     enquiry_retrieval_database(
@@ -622,7 +636,7 @@ def enquiry_listing_database(monkeypatch):
     return configure
 
 
-def test_list_enquiries_returns_enquiries(enquiry_listing_database):
+def test_list_enquiries_returns_enquiries(enquiry_listing_database, authenticated_staff):
 
     enquiry_listing_database(
         rows=[
@@ -656,7 +670,7 @@ def test_list_enquiries_returns_enquiries(enquiry_listing_database):
     assert data["enquiries"][0]["customer_full_name"] == "Daniel Brooks"
     assert data["enquiries"][1]["enquiry_type"] == "sales"
 
-def test_list_enquiries_filters_by_type(enquiry_listing_database):
+def test_list_enquiries_filters_by_type(enquiry_listing_database, authenticated_staff):
 
     fake_cursor = enquiry_listing_database(
         rows=[
@@ -683,7 +697,7 @@ def test_list_enquiries_filters_by_type(enquiry_listing_database):
     assert fake_cursor.params[0] == "rental"
     assert fake_cursor.params[1] == "rental"
 
-def test_list_enquiries_filters_by_status(enquiry_listing_database):
+def test_list_enquiries_filters_by_status(enquiry_listing_database, authenticated_staff):
 
     fake_cursor = enquiry_listing_database(
         rows=[
@@ -710,7 +724,7 @@ def test_list_enquiries_filters_by_status(enquiry_listing_database):
     assert fake_cursor.params[2] == "UNDER_REVIEW"
     assert fake_cursor.params[3] == "UNDER_REVIEW"
 
-def test_list_enquiries_filters_by_ai_processing_status(enquiry_listing_database):
+def test_list_enquiries_filters_by_ai_processing_status(enquiry_listing_database, authenticated_staff):
 
     fake_cursor = enquiry_listing_database(
         rows=[
@@ -739,7 +753,7 @@ def test_list_enquiries_filters_by_ai_processing_status(enquiry_listing_database
     assert fake_cursor.params[4] == "AWAITING_REVIEW"
     assert fake_cursor.params[5] == "AWAITING_REVIEW"
 
-def test_list_enquiries_filters_by_customer_match_status(enquiry_listing_database):
+def test_list_enquiries_filters_by_customer_match_status(enquiry_listing_database, authenticated_staff):
 
     fake_cursor = enquiry_listing_database(
         rows=[
@@ -768,7 +782,7 @@ def test_list_enquiries_filters_by_customer_match_status(enquiry_listing_databas
     assert fake_cursor.params[6] == "REVIEW_REQUIRED"
     assert fake_cursor.params[7] == "REVIEW_REQUIRED"
 
-def test_list_enquiries_supports_pagination(enquiry_listing_database):
+def test_list_enquiries_supports_pagination(enquiry_listing_database, authenticated_staff):
 
     fake_cursor = enquiry_listing_database(rows=[])
 
@@ -783,7 +797,7 @@ def test_list_enquiries_supports_pagination(enquiry_listing_database):
     assert fake_cursor.params[8] == 5
     assert fake_cursor.params[9] == 10
 
-def test_list_enquiries_supports_combined_filters(enquiry_listing_database):
+def test_list_enquiries_supports_combined_filters(enquiry_listing_database, authenticated_staff):
 
     fake_cursor = enquiry_listing_database(rows=[])
 
@@ -816,19 +830,18 @@ def test_list_enquiries_supports_combined_filters(enquiry_listing_database):
     assert params[8] == 10
     assert params[9] == 5
 
-def test_extraction_correction_requires_at_least_one_corrected_field():
+def test_extraction_correction_requires_at_least_one_corrected_field(authenticated_staff):
 
     response = client.post(
         "/extractions/301/corrections",
         json={
-            "correction_reason": "No correction supplied.",
-            "reviewed_by": "Agent Smith"
+            "correction_reason": "No correction supplied."
         }
     )
 
     assert response.status_code == 422
 
-def test_extraction_correction_rejected_after_approval(correction_database):
+def test_extraction_correction_rejected_after_approval(correction_database, authenticated_staff):
 
     fake_cursor = correction_database
     fake_cursor.fetchone_results = [
@@ -840,8 +853,7 @@ def test_extraction_correction_rejected_after_approval(correction_database):
         "/extractions/301/corrections",
         json={
             "corrected_budget_amount": 1500,
-            "correction_reason": "The customer confirmed a higher budget.",
-            "reviewed_by": "Agent Smith"
+            "correction_reason": "The customer confirmed a higher budget."
         }
     )
 
@@ -850,7 +862,7 @@ def test_extraction_correction_rejected_after_approval(correction_database):
         "This extraction has already been reviewed."
     )
 
-def test_extraction_correction_returns_404_when_not_found(correction_database):
+def test_extraction_correction_returns_404_when_not_found(correction_database, authenticated_staff):
 
     fake_cursor = correction_database
     fake_cursor.fetchone_results = [None]
@@ -860,8 +872,7 @@ def test_extraction_correction_returns_404_when_not_found(correction_database):
         "/extractions/9999/corrections",
         json={
             "corrected_budget_amount": 1500,
-            "correction_reason": "The customer confirmed a higher budget.",
-            "reviewed_by": "Agent Smith"
+            "correction_reason": "The customer confirmed a higher budget."
         }
     )
 

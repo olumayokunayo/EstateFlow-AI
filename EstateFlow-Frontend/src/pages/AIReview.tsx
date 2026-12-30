@@ -31,7 +31,6 @@ export default function AIReview() {
 
 function ReviewEditor({item,extraction,onComplete}:{item:EnquiryListItem;extraction:Extraction;onComplete:()=>Promise<void>}) {
   const qc=useQueryClient();
-  const [reviewer,setReviewer]=useState("Demo Agent");
   const [reason,setReason]=useState("");
   const [notes,setNotes]=useState("");
   const [type,setType]=useState(extraction.corrected_enquiry_type??extraction.detected_enquiry_type??"");
@@ -43,7 +42,9 @@ function ReviewEditor({item,extraction,onComplete}:{item:EnquiryListItem;extract
   const [requirements,setRequirements]=useState((extraction.corrected_customer_requirements??extraction.customer_requirements??[]).join("\n"));
   const [feedback,setFeedback]=useState("");
   const correctionMutation=useMutation({mutationFn:()=> {
-    const payload:CorrectionPayload={correction_reason:reason.trim(),reviewed_by:reviewer.trim()};
+    const payload: CorrectionPayload = {
+      correction_reason: reason.trim()
+    };
     if(type==="rental"||type==="sales")payload.corrected_enquiry_type=type;
     if(budget!=="")payload.corrected_budget_amount=Number(budget);
     if(frequency)payload.corrected_budget_frequency=frequency as CorrectionPayload["corrected_budget_frequency"];
@@ -53,10 +54,9 @@ function ReviewEditor({item,extraction,onComplete}:{item:EnquiryListItem;extract
     if(requirements.trim())payload.corrected_customer_requirements=requirements.split("\n").map(v=>v.trim()).filter(Boolean);
     return extractionApi.correct(extraction.extraction_id,payload);
   },onSuccess:async()=>{setFeedback("Corrections saved. Review the updated information before making a decision.");await qc.invalidateQueries({queryKey:["enquiry"]});await qc.invalidateQueries({queryKey:["extraction"]});}});
-  const reviewMutation=useMutation({mutationFn:(decision:"APPROVED"|"REJECTED")=>extractionApi.review(extraction.extraction_id,{decision,reviewed_by:reviewer.trim(),review_notes:notes.trim()||null}),onSuccess:async()=>{setFeedback("Review decision recorded successfully.");await qc.invalidateQueries({queryKey:["enquiries"]});await onComplete();}});
-  const hasCorrection=type!==""||budget!==""||frequency!== "UNKNOWN"||viewing.trim()!==""||contact!=="UNKNOWN"||requirements.trim()!=="";
-  const canCorrect=reason.trim().length>=5&&reviewer.trim().length>=2&&hasCorrection;
-  const canReview=reviewer.trim().length>=2;
+  const reviewMutation=useMutation({mutationFn:(decision:"APPROVED"|"REJECTED")=>extractionApi.review(extraction.extraction_id,{decision,review_notes:notes.trim()||null}),onSuccess:async()=>{setFeedback("Review decision recorded successfully.");await qc.invalidateQueries({queryKey:["enquiries"]});await onComplete();}});  const hasCorrection=type!==""||budget!==""||frequency!== "UNKNOWN"||viewing.trim()!==""||contact!=="UNKNOWN"||requirements.trim()!=="";
+  const canCorrect = reason.trim().length >= 5 && hasCorrection;
+  const canReview = true;
   return <div className="review-editor">
     <div className="review-title"><div><div className="eyebrow">EXTRACTION #{extraction.extraction_id}</div><h2>{item.submitted_customer_name}</h2><p>Enquiry #{item.enquiry_id} · {item.enquiry_type}</p></div><StatusBadge value={extraction.review_status}/></div>
     <div className="classification-callout"><div><small>Customer selected</small><strong>{item.enquiry_type}</strong></div><ChevronRight size={18}/><div><small>AI detected</small><strong>{extraction.detected_enquiry_type??"Unknown"}</strong></div><StatusBadge value={extraction.classification_status}/></div>
@@ -72,7 +72,6 @@ function ReviewEditor({item,extraction,onComplete}:{item:EnquiryListItem;extract
       <label className="field full"><span>Customer requirements <em>One per line</em></span><textarea rows={3} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Garden&#10;Parking&#10;Two bedrooms"/></label>
       <label className="field check-field full"><input type="checkbox" checked={approx} onChange={e=>setApprox(e.target.checked)}/><span>Budget is approximate</span></label>
       <label className="field full"><span>Correction reason <em>Required when saving corrections · minimum 5 characters</em></span><textarea rows={2} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Explain why the extracted information needs changing."/></label>
-      <label className="field full"><span>Reviewer name *</span><input value={reviewer} onChange={e=>setReviewer(e.target.value)} minLength={2}/></label>
     </div>
     {correctionMutation.isError&&<div className="alert alert-error">{errorMessage(correctionMutation.error)}</div>}
     {reviewMutation.isError&&<div className="alert alert-error">{errorMessage(reviewMutation.error)}</div>}

@@ -132,11 +132,9 @@ export interface CorrectionPayload {
   corrected_contact_method?: "EMAIL" | "PHONE" | "UNKNOWN" | null;
   corrected_customer_requirements?: string[] | null;
   correction_reason: string;
-  reviewed_by: string;
 }
 
 export interface ReviewPayload {
   decision: "APPROVED" | "REJECTED";
-  reviewed_by: string;
   review_notes?: string | null;
 }

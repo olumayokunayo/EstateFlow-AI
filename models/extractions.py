@@ -5,7 +5,6 @@ from pydantic import BaseModel, Field, model_validator
 
 class ExtractionReview(BaseModel):
     decision: Literal["APPROVED", "REJECTED"]
-    reviewed_by: str = Field(min_length=2, max_length=100)
     review_notes: str | None = None
 
 
@@ -27,7 +26,6 @@ class ExtractionCorrection(BaseModel):
     corrected_customer_requirements: list[str] | None = None
 
     correction_reason: str = Field(min_length=5)
-    reviewed_by: str = Field(min_length=2, max_length=100)
 
     @model_validator(mode="after")
     def validate_corrections(self):

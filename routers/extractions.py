@@ -1,6 +1,6 @@
 import logging
-
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
+from auth import get_current_staff
 from psycopg.types.json import Jsonb
 
 from database import get_connection
@@ -13,7 +13,8 @@ router = APIRouter()
 @router.post("/extractions/{extraction_id}/review")
 def review_extraction(
     extraction_id: int,
-    review: ExtractionReview
+    review: ExtractionReview,
+    current_staff: dict = Depends(get_current_staff)
 ):
     try:
         with get_connection() as connection:
@@ -71,7 +72,7 @@ def review_extraction(
                     """,
                     (
                         review.decision,
-                        review.reviewed_by.strip(),
+                        current_staff["full_name"],
                         review.review_notes,
                         extraction_id
                     )
@@ -93,7 +94,7 @@ def review_extraction(
                     else "ORIGINAL_AI_EXTRACTION"
                 ),
                 "has_corrections": has_corrections,
-                "reviewed_by":review.reviewed_by.strip(),
+                "reviewed_by": current_staff["full_name"],
                 "review_notes": review.review_notes
             }
 
@@ -114,7 +115,8 @@ def review_extraction(
 @router.post("/extractions/{extraction_id}/corrections", status_code=201)
 def correct_extraction(
     extraction_id: int,
-    correction: ExtractionCorrection
+    correction: ExtractionCorrection,
+    current_staff: dict = Depends(get_current_staff)
 ):
     try:
         with get_connection() as connection:
@@ -214,7 +216,7 @@ def correct_extraction(
                         if correction.corrected_customer_requirements is not None
                         else None,
                         correction.correction_reason,
-                        correction.reviewed_by.strip()
+                        current_staff["full_name"]
                     )
                 )
 
@@ -225,7 +227,7 @@ def correct_extraction(
             "review_id": review_id,
             "extraction_id": extraction_id,
             "correction_reason": correction.correction_reason,
-            "reviewed_by": correction.reviewed_by
+            "reviewed_by": current_staff["full_name"]
         }
 
     except HTTPException:
