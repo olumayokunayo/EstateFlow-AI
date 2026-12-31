@@ -1,239 +1,207 @@
-# EstateFlow AI – AI Property Enquiry Management System
+# EstateFlow AI — AI-Powered Property Enquiry Management
 
-**Status:** Backend MVP implemented  
-**Version:** 0.1.0
+**A full-stack AI application for capturing, processing and managing property enquiries with human oversight.**
 
-## 1. Project Overview
+[Live Application](https://estate-flow-ai-seven.vercel.app/) · [Backend API](https://estateflow-ai-4tzj.onrender.com/) · [API Documentation](https://estateflow-ai-4tzj.onrender.com/docs) · [GitHub Repository](https://github.com/olumayokunayo/EstateFlow-AI)
 
-EstateFlow AI is an AI-powered property enquiry management backend designed to help estate agencies capture, organise and process prospective tenant and buyer enquiries.
+## 1. Overview
 
-The application combines structured enquiry submission, customer matching, AI-powered information extraction and human review workflows.
+EstateFlow AI is a full-stack property enquiry management application designed to help estate agencies manage prospective tenant and buyer enquiries more efficiently.
 
-Its central design principle is that AI assists estate agents but does not replace human judgement. Original customer submissions are preserved, extracted information can be corrected, and approval remains a separate human-controlled step.
+It combines a React staff dashboard, FastAPI backend, PostgreSQL database and OpenAI-powered information extraction to turn unstructured customer messages into structured, reviewable information.
 
-## 2. Business Problem
+The application supports the complete enquiry workflow, from customer submission to AI extraction, staff review, correction and approval.
 
-Estate agencies often manage property enquiries manually, creating challenges such as:
+**Core principle:** AI assists estate agents; it does not replace human judgement. Original customer submissions and AI-generated results are preserved, while approval remains under human control.
+
+## 2. The Problem
+
+Estate agencies often process enquiries manually, leading to:
 
 - Inconsistent customer information.
-- Duplicate customer records.
 - Time-consuming enquiry processing.
-- Delayed responses to prospective customers.
-- Difficulty identifying missing or conflicting information.
-- Limited visibility of enquiry progress.
+- Duplicate customer records.
+- Difficulty identifying missing information.
+- Inconsistent enquiry classification.
+- Limited visibility of enquiry activity and progress.
 
-**Proposed solution:** A centralised system that captures enquiries, identifies potential existing customers, extracts relevant information using AI and supports agent review.
+EstateFlow AI addresses these challenges through centralised enquiry management and AI-assisted information processing.
 
-## 3. Project Objectives
+## 3. Key Features
 
-- Capture rental and sales enquiries through an API.
-- Validate customer information.
-- Match enquiries against existing customer records.
-- Extract structured information from unstructured messages using AI.
-- Identify inconsistencies between customer-selected and AI-detected enquiry types.
-- Allow human review and correction of AI-generated information.
-- Preserve original customer submissions.
-- Maintain separate business, AI-processing and customer-matching statuses.
+### AI-powered enquiry processing
+- Extracts structured information from unstructured customer messages.
+- Identifies budgets, requirements, viewing preferences and contact preferences.
+- Detects missing information.
+- Classifies enquiries and identifies potential classification conflicts.
+- Handles AI processing failures without losing the original enquiry.
 
-## 4. Users and Stakeholders
+### Customer and enquiry management
+- Captures prospective tenant and buyer enquiries.
+- Matches customers using email and phone information.
+- Identifies potential customer identity conflicts.
+- Supports enquiry filtering, retrieval and pagination.
+- Maintains separate customer matching, AI processing and enquiry statuses.
 
-| Stakeholder | Responsibility |
+### Human-in-the-loop review
+- Allows staff to inspect AI-generated information.
+- Supports correction of extracted information.
+- Records review decisions and reviewer information.
+- Preserves original AI-generated results.
+- Separates approved information from unreviewed extractions.
+
+### Staff dashboard
+- Protected staff access.
+- Dashboard overview of enquiry activity.
+- Enquiry management and detailed enquiry views.
+- AI review and correction interface.
+- Customer management.
+- Analytics and reporting.
+- Application settings.
+
+## 4. Application Screenshots
+
+Screenshots can be added here as the portfolio presentation is completed.
+
+| Dashboard | Enquiry Management |
 |---|---|
-| Prospective tenants | Submit rental enquiries |
-| Prospective buyers | Submit sales enquiries |
-| Estate agents | Review and manage enquiries |
-| Agency management | Monitor enquiry activity |
-| IT administrators | Maintain the application |
+| Add dashboard screenshot | Add enquiries screenshot |
 
-## 5. Core Functional Requirements
-
-| ID | Requirement |
+| AI Review | Analytics |
 |---|---|
-| FR01 | Accept property enquiries through an API. |
-| FR02 | Validate mandatory customer information. |
-| FR03 | Support rental and sales enquiries. |
-| FR04 | Preserve original enquiries before AI processing. |
-| FR05 | Extract structured information using AI. |
-| FR06 | Match customers using email or phone. |
-| FR07 | Flag conflicting customer information for review. |
-| FR08 | Identify inconsistencies in enquiry classification. |
-| FR09 | Allow agents to review AI extractions. |
-| FR10 | Allow corrections while preserving original AI results. |
-| FR11 | Retrieve and filter enquiries. |
-| FR12 | Retrieve approved extraction information separately. |
+| Add AI review screenshot | Add analytics screenshot |
 
-## 6. Key Business Rules
+## 5. Technology Stack
 
-- Customers must provide their name and at least one contact method: email or phone.
-- Property reference is optional.
-- Original enquiry information must be preserved.
-- Customer matching uses email or phone where identity details are consistent.
-- Conflicting customer matches require human review.
-- Customer records must not be merged based on name alone.
-- AI must not overwrite the customer's selected enquiry type.
-- Classification mismatches and uncertainty must be flagged.
-- AI processing failure must not result in the original enquiry being lost.
-- Human review is required before extracted information is treated as approved.
-- Corrections must preserve the original AI-generated information.
-
-## 7. Technology Stack
-
-| Component | Technology |
+| Layer | Technologies |
 |---|---|
+| Frontend | React 19, TypeScript, Vite |
+| Styling | Tailwind CSS |
+| Data fetching | TanStack Query, Axios |
+| Charts | Recharts |
 | Backend | Python, FastAPI |
-| Database | PostgreSQL |
+| Database | PostgreSQL, Supabase |
 | Database driver | Psycopg |
 | AI integration | OpenAI API |
-| Data validation | Pydantic |
+| Authentication | JWT, HttpOnly cookies |
+| Password security | Argon2 |
 | Testing | Pytest |
-| API documentation | Swagger UI / OpenAPI |
+| API documentation | OpenAPI, Swagger UI |
 | Version control | Git, GitHub |
-| Frontend | Planned: React, TypeScript, Tailwind CSS |
+| Frontend hosting | Vercel |
+| Backend hosting | Render |
 
-## 8. System Architecture
+## 6. System Architecture
 
 ```text
-Prospective Tenant / Buyer
-          |
-          v
-    Enquiry Submission
-          |
-          v
-     FastAPI Backend
-          |
-          v
-  Input Validation
-          |
-          v
- Customer Matching
-          |
-          v
-   PostgreSQL Database
-          |
-          v
-   AI Information Extraction
-          |
-          v
- Classification & Review Checks
-          |
-          v
-   Human Review Workflow
-          |
-          v
- Corrections / Approval
-          |
-          v
- Approved Extraction Information
+              CUSTOMER
+                  |
+                  v
+        React Enquiry Interface
+                  |
+                  v
+             FastAPI API
+                  |
+          Input Validation
+                  |
+                  v
+          Customer Matching
+                  |
+                  v
+          PostgreSQL Database
+                  |
+                  v
+          OpenAI Integration
+                  |
+                  v
+       Structured Information
+              Extraction
+                  |
+                  v
+       Classification & Checks
+                  |
+                  v
+          Staff Dashboard
+                  |
+                  v
+          Human Review
+                  |
+          +-------+-------+
+          |               |
+          v               v
+      Corrections      Approval
+          |               |
+          +-------+-------+
+                  |
+                  v
+         Approved Information
 ```
 
-The backend separates original enquiry data, AI-generated information and human corrections to support traceability and human oversight.
+The frontend communicates with the FastAPI backend through REST endpoints. PostgreSQL stores customer, enquiry, extraction and review information.
 
-## 9. Database Design
+The OpenAI integration processes enquiry messages and produces structured information for staff review.
 
-The PostgreSQL database contains the following principal tables:
+## 7. Database Design
 
-**Customers**
-- customer_id
-- full_name
-- email
-- phone
-- created_at
+The application uses PostgreSQL with five principal tables:
 
-**Enquiries**
-- enquiry_id
-- customer_id
-- property_reference
-- enquiry_type
-- message
-- enquiry_status
-- ai_processing_status
-- customer_match_status
-- submitted customer details
-- created_at
+| Table | Purpose |
+|---|---|
+| `customers` | Stores customer records |
+| `enquiries` | Stores original customer enquiries |
+| `enquiry_extractions` | Stores AI-generated extraction results |
+| `extraction_reviews` | Records human corrections and review information |
+| `staff_users` | Stores staff accounts and authentication information |
 
-**Enquiry Extractions**
-- extraction_id
-- enquiry_id
-- attempt_number
-- extraction_status
-- detected_enquiry_type
-- classification_status
-- budget information
-- viewing preference
-- preferred contact method
-- customer requirements
-- missing information
-- requires_human_review
-- review_status
-- reviewed_by
-- reviewed_at
+The separation of original enquiries, AI-generated information and human review records supports traceability and data integrity.
 
-**Extraction Reviews**
-- review_id
-- extraction_id
-- corrected extraction fields
-- correction_reason
-- reviewed_by
-- created_at
+## 8. Authentication and Security
 
-An approved extraction view combines original AI-generated values with available human corrections.
+The staff dashboard uses authenticated access.
 
-## 10. Status Management
+Implemented security features include:
 
-The application separates three independent processes.
+- Staff login and logout.
+- JWT-based authentication.
+- HttpOnly authentication cookies.
+- Secure cookie configuration for cross-site deployment.
+- Argon2 password hashing.
+- Protected staff routes.
+- Environment-based configuration for sensitive credentials.
 
-**Enquiry Status**
-- `NEW`
-- `UNDER_REVIEW`
-- `AWAITING_INFORMATION`
-- `CONTACTED`
-- `VIEWING_ARRANGED`
-- `CLOSED`
+The public enquiry submission workflow is separate from the protected staff dashboard.
 
-**AI Processing Status**
-- `PENDING`
-- `PROCESSING`
-- `AWAITING_REVIEW`
-- `FAILED`
+The application is a deployed portfolio project and should undergo further security, privacy and operational review before use with real customer information.
 
-**Customer Match Status**
-- `NOT_CHECKED`
-- `NEW_CUSTOMER`
-- `MATCHED`
-- `REVIEW_REQUIRED`
-
-**Extraction Review Status**
-- `PENDING`
-- `APPROVED`
-- `REJECTED`
-
-This separation prevents AI processing progress from being confused with the operational progress of an enquiry or the outcome of human review.
-
-## 11. API Endpoints
+## 9. API Endpoints
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| POST | `/enquiries` | Submit a property enquiry |
-| GET | `/enquiries` | Retrieve enquiries with filtering and pagination |
-| GET | `/enquiries/{enquiry_id}` | Retrieve an enquiry and its extraction information |
-| GET | `/extractions/{extraction_id}` | Retrieve extraction information |
-| GET | `/extractions/{extraction_id}/approved` | Retrieve approved extraction information |
-| POST | `/extractions/{extraction_id}/review` | Record an extraction review decision |
-| POST | `/extractions/{extraction_id}/corrections` | Submit corrections to extracted information |
+| POST | `/enquiries` | Submit an enquiry |
+| GET | `/enquiries` | Retrieve and filter enquiries |
+| GET | `/enquiries/{id}` | Retrieve enquiry details |
+| GET | `/extractions/{id}` | Retrieve AI extraction |
+| GET | `/extractions/{id}/approved` | Retrieve approved extraction |
+| POST | `/extractions/{id}/review` | Review an extraction |
+| POST | `/extractions/{id}/corrections` | Correct extracted information |
+| POST | `/auth/login` | Staff login |
+| GET | `/auth/me` | Retrieve authenticated staff details |
+| POST | `/auth/logout` | Staff logout |
 
-Interactive API documentation is available through:
+Interactive API documentation:
 
-`http://127.0.0.1:8000/docs`
+https://estateflow-ai-4tzj.onrender.com/docs
 
-## 12. Running the Application Locally
+## 10. Running Locally
 
 ### Prerequisites
 
 - Python 3.12
+- Node.js and npm
 - PostgreSQL
-- An OpenAI API key
+- OpenAI API key
 
-### Installation
+### Backend setup
 
 Clone the repository:
 
@@ -242,7 +210,7 @@ git clone https://github.com/olumayokunayo/EstateFlow-AI.git
 cd EstateFlow-AI
 ```
 
-Create and activate a virtual environment:
+Create a virtual environment:
 
 ```bash
 python3 -m venv venv
@@ -255,75 +223,116 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-Configure the required environment variables in a local `.env` file:
+Configure your backend environment variables in `.env`:
 
 ```env
-OPENAI_API_KEY=your_api_key
+DATABASE_URL=your_database_connection_string
+OPENAI_API_KEY=your_openai_api_key
 OPENAI_MODEL=gpt-4o-mini
+JWT_SECRET_KEY=your_secret_key
+COOKIE_SECURE=false
+FRONTEND_ORIGINS=http://localhost:5173
 ```
 
-Ensure PostgreSQL is running and the database connection in `database.py` matches your local database configuration.
-
-Start the API:
+Start the backend:
 
 ```bash
 uvicorn main:app --reload
 ```
 
-Open the interactive documentation:
+Backend runs at:
 
-`http://127.0.0.1:8000/docs`
+`http://127.0.0.1:8000`
 
-## 13. Testing
+### Frontend setup
 
-The project uses Pytest for automated testing.
+Open another terminal:
 
-Run the test suite:
+```bash
+cd EstateFlow-Frontend
+npm install
+```
+
+Create a `.env` file:
+
+```env
+VITE_API_BASE_URL=http://127.0.0.1:8000
+```
+
+Start the frontend:
+
+```bash
+npm run dev
+```
+
+Frontend runs at:
+
+`http://localhost:5173`
+
+**Important:** Use your own credentials and environment variables. Never commit `.env` files, database passwords, API keys or JWT secrets to GitHub.
+
+## 11. Testing
+
+The backend uses Pytest for automated testing.
+
+Run:
 
 ```bash
 pytest -v
 ```
 
-**Current test result: 22 passed.**
+The test suite covers enquiry submission, validation, customer matching, AI processing failures, extraction corrections and review workflows.
 
-The existing tests cover:
+The frontend includes build and TypeScript validation scripts:
 
-- Enquiry submission and validation.
-- AI processing failure handling.
-- Customer matching and identity conflicts.
-- Enquiry retrieval and filtering.
-- Pagination.
-- Extraction correction validation.
-- Review-related correction restrictions.
+```bash
+cd EstateFlow-Frontend
+npm run typecheck
+npm run build
+```
 
-## 14. Security and Current Limitations
+## 12. Deployment
 
-The current implementation is a backend MVP and is not yet production-ready.
+The application is deployed using three hosted services:
 
-Outstanding work includes:
+| Component | Platform |
+|---|---|
+| Frontend | Vercel |
+| Backend API | Render |
+| PostgreSQL database | Supabase |
 
-- Authentication and role-based authorisation.
-- Deriving reviewer identity from authenticated sessions rather than trusting request-supplied identity.
-- Production database configuration and migration management.
-- Further security and privacy controls for customer information.
-- A frontend agent dashboard.
-- AI response suggestions.
-- Additional integration and end-to-end testing.
+Production frontend:
 
-Agent review endpoints currently do not enforce authenticated user identities. This must be addressed before production use.
+https://estate-flow-ai-seven.vercel.app/
 
-## 15. Development Roadmap
+Backend health endpoint:
 
-1. Complete and document the backend MVP.
-2. Build the agent dashboard.
-3. Implement authentication and role-based access.
-4. Extend AI-assisted response workflows.
-5. Improve auditability and operational monitoring.
-6. Add integration and end-to-end testing.
-7. Explore viewing coordination and workflow automation.
+https://estateflow-ai-4tzj.onrender.com/health
 
-## 16. Project Objective
+## 13. Future Improvements
 
-EstateFlow AI demonstrates practical application of backend development, relational database design, API development, AI integration, business process modelling and human-in-the-loop AI governance.
+Potential future enhancements include:
 
-The project aims to show how AI can improve operational workflows while maintaining data integrity, transparency and meaningful human oversight.
+- Automated enquiry response suggestions.
+- Email notification integration.
+- Viewing appointment coordination.
+- More comprehensive audit logging.
+- Additional integration and end-to-end tests.
+- Enhanced role-based permissions.
+- Operational monitoring and error reporting.
+
+## 14. What This Project Demonstrates
+
+EstateFlow AI demonstrates practical experience in:
+
+- Full-stack application development.
+- REST API design and implementation.
+- Relational database design.
+- AI integration and structured information extraction.
+- Human-in-the-loop AI workflows.
+- Authentication and protected application routes.
+- Data validation and error handling.
+- Cloud deployment and environment configuration.
+- Testing and software documentation.
+
+**EstateFlow AI explores how AI can support real-world business processes while preserving human oversight, data integrity and accountability.**
