@@ -28,6 +28,25 @@ if not JWT_SECRET_KEY:
 password_hasher = PasswordHasher()
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
+ALLOWED_FRONTEND_ORIGINS = {
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "FRONTEND_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+}
+
+
+def validate_request_origin(request: Request) -> None:
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        origin = request.headers.get("origin")
+
+        if not origin or origin.rstrip("/") not in ALLOWED_FRONTEND_ORIGINS:
+            raise HTTPException(
+                status_code=403,
+                detail="Request origin not allowed.",
+            )
 
 class LoginRequest(BaseModel):
     email: EmailStr
@@ -59,6 +78,7 @@ def create_access_token(staff_user_id: int) -> str:
 
 
 def get_current_staff(request: Request) -> dict:
+    validate_request_origin(request)
     token = request.cookies.get("access_token")
 
     if not token:
@@ -105,9 +125,13 @@ def get_current_staff(request: Request) -> dict:
         "role": staff[3],
     }
 
-
 @router.post("/login")
-def login(credentials: LoginRequest, response: Response):
+def login(
+    credentials: LoginRequest,
+    response: Response,
+    request: Request,
+):
+    validate_request_origin(request)
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -162,7 +186,8 @@ def get_logged_in_staff(
 
 
 @router.post("/logout")
-def logout(response: Response):
+def logout(response: Response, request: Request):
+    validate_request_origin(request)
     response.delete_cookie(
         key="access_token",
         httponly=True,

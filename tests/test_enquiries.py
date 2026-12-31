@@ -1,7 +1,9 @@
 import main
 from routers import enquiries as enquiries_router
 from types import SimpleNamespace
-from auth import get_current_staff
+from auth import get_current_staff, validate_request_origin
+from fastapi import HTTPException
+from starlette.requests import Request
 import pytest
 from fastapi.testclient import TestClient
 from routers import extractions as extractions_router
@@ -9,6 +11,39 @@ from routers import extractions as extractions_router
 
 
 client = TestClient(main.app)
+def test_untrusted_origin_is_rejected():
+    request = Request({
+        "type": "http",
+        "method": "POST",
+        "path": "/extractions/1/review",
+        "headers": [(b"origin", b"https://evil.example")],
+        "query_string": b"",
+        "server": ("test", 80),
+        "client": ("test", 123),
+        "scheme": "http",
+        "http_version": "1.1",
+    })
+
+    with pytest.raises(HTTPException) as exc:
+        validate_request_origin(request)
+
+    assert exc.value.status_code == 403
+
+
+def test_trusted_origin_is_accepted():
+    request = Request({
+        "type": "http",
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [(b"origin", b"http://localhost:5173")],
+        "query_string": b"",
+        "server": ("test", 80),
+        "client": ("test", 123),
+        "scheme": "http",
+        "http_version": "1.1",
+    })
+
+    validate_request_origin(request)
 @pytest.fixture
 def authenticated_staff():
     main.app.dependency_overrides[get_current_staff] = lambda: {
