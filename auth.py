@@ -162,7 +162,7 @@ def login(
         value=token,
         httponly=True,
         secure=os.getenv("COOKIE_SECURE", "false").lower() == "true",
-        samesite="lax",
+        samesite="none",
         max_age=JWT_ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         path="/",
     )
@@ -192,7 +192,7 @@ def logout(response: Response, request: Request):
         key="access_token",
         httponly=True,
         secure=os.getenv("COOKIE_SECURE", "false").lower() == "true",
-        samesite="lax",
+        samesite="none",
         path="/",
     )
 
