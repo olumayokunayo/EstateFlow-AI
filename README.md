@@ -61,15 +61,30 @@ EstateFlow AI addresses these challenges through centralised enquiry management 
 
 ## 4. Application Screenshots
 
-Screenshots can be added here as the portfolio presentation is completed.
+### Public Enquiry Form
+Customers can submit property enquiries through the public-facing form.
 
-| Dashboard | Enquiry Management |
-|---|---|
-| Add dashboard screenshot | Add enquiries screenshot |
+![Public Enquiry Form](docs/screenshots/public-enquiry.png)
 
-| AI Review | Analytics |
-|---|---|
-| Add AI review screenshot | Add analytics screenshot |
+### Staff Login
+Secure authentication for estate agency staff.
+
+![Staff Login](docs/screenshots/staff-login.png)
+
+### Staff Dashboard
+Central dashboard for monitoring enquiries and application activity.
+
+![Staff Dashboard](docs/screenshots/staff-dashboard.png)
+
+### Enquiry Details
+View submitted enquiries alongside AI-extracted property requirements.
+
+![Enquiry Details](docs/screenshots/enquiry-details.png)
+
+### AI Review Workflow
+Staff can inspect, correct and approve AI-generated extraction results.
+
+![AI Review](docs/screenshots/ai-review.png)
 
 ## 5. Technology Stack
 
